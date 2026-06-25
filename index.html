@@ -1,0 +1,1887 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>康预 - 面向家庭的健康趋势预测与协同干预系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['"Noto Sans SC"', 'sans-serif'] },
+                    colors: {
+                        pri: { 50:'#F0FDFA',100:'#CCFBF1',200:'#99F6E4',300:'#5EEAD4',400:'#2DD4BF',500:'#14B8A6',600:'#0D9488',700:'#0F766E',800:'#115E59',900:'#134E4A' },
+                        acc: { 400:'#FBBF24',500:'#F59E0B',600:'#D97706' },
+                        dng: { 500:'#EF4444',600:'#DC2626' },
+                        wrn: { 500:'#F97316' },
+                        suc: { 500:'#10B981',600:'#059669' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* ========== CSS变量 ========== */
+        :root {
+            --font-base: 16px;
+            --pri: #0D9488;
+            --pri-dark: #0F766E;
+            --pri-light: #5EEAD4;
+            --pri-bg: #F0FDFA;
+            --acc: #F59E0B;
+            --dng: #EF4444;
+            --suc: #10B981;
+            --text: #134E4A;
+            --text-muted: #5F9EA0;
+            --card: #FFFFFF;
+            --border: #99F6E4;
+            --shadow: 0 4px 24px rgba(13,148,136,0.08);
+            --shadow-lg: 0 12px 40px rgba(13,148,136,0.12);
+        }
+        .font-small { --font-base: 14px; }
+        .font-medium { --font-base: 16px; }
+        .font-large { --font-base: 18px; }
+        * { font-size: var(--font-base); }
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: var(--pri-bg);
+            color: var(--text);
+            overflow-x: hidden;
+        }
+
+        /* ========== 认证页背景动画 ========== */
+        .auth-bg {
+            background: linear-gradient(135deg, #0F766E 0%, #0D9488 40%, #0891B2 100%);
+            min-height: 100vh;
+            position: relative;
+            overflow: hidden;
+        }
+        .auth-bg::before {
+            content: '';
+            position: absolute;
+            width: 500px; height: 500px;
+            background: radial-gradient(circle, rgba(94,234,212,0.3) 0%, transparent 70%);
+            top: -100px; right: -100px;
+            border-radius: 50%;
+            animation: floatA 8s ease-in-out infinite;
+        }
+        .auth-bg::after {
+            content: '';
+            position: absolute;
+            width: 400px; height: 400px;
+            background: radial-gradient(circle, rgba(6,182,212,0.25) 0%, transparent 70%);
+            bottom: -80px; left: -80px;
+            border-radius: 50%;
+            animation: floatB 10s ease-in-out infinite;
+        }
+        .auth-orb {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.06);
+            backdrop-filter: blur(2px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .auth-orb:nth-child(1){ width:120px;height:120px;top:15%;left:10%;animation:floatA 12s ease-in-out infinite; }
+        .auth-orb:nth-child(2){ width:80px;height:80px;top:60%;left:70%;animation:floatB 9s ease-in-out infinite; }
+        .auth-orb:nth-child(3){ width:60px;height:60px;top:30%;left:55%;animation:floatA 7s ease-in-out infinite reverse; }
+        .auth-orb:nth-child(4){ width:150px;height:150px;top:70%;left:20%;animation:floatB 14s ease-in-out infinite; }
+        @keyframes floatA { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-30px) scale(1.05)} }
+        @keyframes floatB { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(20px) scale(0.95)} }
+
+        .auth-card {
+            background: rgba(255,255,255,0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 24px;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.15);
+            position: relative;
+            z-index: 10;
+        }
+
+        /* ========== 导航 ========== */
+        .desktop-nav {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+            background: rgba(255,255,255,0.85);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border);
+            transition: box-shadow 0.3s;
+        }
+        .desktop-nav.scrolled { box-shadow: 0 4px 20px rgba(13,148,136,0.1); }
+        .desktop-nav .nav-link {
+            position: relative;
+            padding: 8px 16px;
+            border-radius: 10px;
+            transition: all 0.2s;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+        .desktop-nav .nav-link:hover { background: var(--pri-bg); color: var(--pri); }
+        .desktop-nav .nav-link.active {
+            background: var(--pri);
+            color: white;
+        }
+        .mobile-nav {
+            position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+            background: rgba(255,255,255,0.92);
+            backdrop-filter: blur(16px);
+            border-top: 1px solid var(--border);
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        .mobile-nav .nav-item {
+            display: flex; flex-direction: column; align-items: center;
+            padding: 6px 0;
+            color: var(--text-muted);
+            transition: color 0.2s;
+            cursor: pointer;
+            min-height: 48px;
+        }
+        .mobile-nav .nav-item.active { color: var(--pri); }
+        .mobile-nav .nav-item .material-icons-round { font-size: 24px; }
+        .mobile-nav .nav-item span:last-child { font-size: 11px; margin-top: 2px; }
+
+        /* ========== 通用组件 ========== */
+        .card {
+            background: var(--card);
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(153,246,228,0.4);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+        .card-static { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); border: 1px solid rgba(153,246,228,0.4); }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--pri) 0%, #0891B2 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 12px 28px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.25s;
+            box-shadow: 0 4px 16px rgba(13,148,136,0.3);
+            min-height: 48px;
+            min-width: 48px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(13,148,136,0.4); }
+        .btn-primary:active { transform: translateY(0); }
+
+        .btn-outline {
+            background: transparent;
+            color: var(--pri);
+            border: 2px solid var(--pri);
+            border-radius: 12px;
+            padding: 10px 24px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.25s;
+            min-height: 48px;
+            min-width: 48px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-outline:hover { background: var(--pri-bg); }
+
+        .btn-danger {
+            background: var(--dng);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 10px 24px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.25s;
+            min-height: 44px;
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            font-size: inherit;
+            color: var(--text);
+            background: white;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            outline: none;
+            font-family: inherit;
+        }
+        .input-field:focus { border-color: var(--pri); box-shadow: 0 0 0 3px rgba(13,148,136,0.1); }
+        .input-field::placeholder { color: #a0c4c0; }
+
+        .tag {
+            display: inline-flex; align-items: center; padding: 4px 12px;
+            border-radius: 20px; font-size: 12px; font-weight: 600;
+        }
+        .tag-success { background: #D1FAE5; color: #065F46; }
+        .tag-warning { background: #FEF3C7; color: #92400E; }
+        .tag-danger { background: #FEE2E2; color: #991B1B; }
+        .tag-info { background: #CCFBF1; color: #0F766E; }
+
+        /* ========== Toast ========== */
+        .toast-container {
+            position: fixed; top: 20px; right: 20px; z-index: 9999;
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        .toast {
+            padding: 14px 20px;
+            border-radius: 12px;
+            color: white;
+            font-weight: 500;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+            display: flex; align-items: center; gap: 10px;
+            animation: toastIn 0.3s ease-out;
+            max-width: 360px;
+        }
+        .toast-success { background: linear-gradient(135deg, #059669, #10B981); }
+        .toast-error { background: linear-gradient(135deg, #DC2626, #EF4444); }
+        .toast-warning { background: linear-gradient(135deg, #D97706, #F59E0B); }
+        .toast-info { background: linear-gradient(135deg, #0F766E, #14B8A6); }
+        @keyframes toastIn { from{opacity:0;transform:translateX(60px)} to{opacity:1;transform:translateX(0)} }
+        @keyframes toastOut { from{opacity:1;transform:translateX(0)} to{opacity:0;transform:translateX(60px)} }
+
+        /* ========== 弹窗 ========== */
+        .modal-overlay {
+            position: fixed; inset: 0; z-index: 100;
+            background: rgba(0,0,0,0.4);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal-box {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.2);
+            max-width: 440px;
+            width: 100%;
+            padding: 28px;
+            animation: modalIn 0.25s ease-out;
+        }
+        @keyframes modalIn { from{opacity:0;transform:scale(0.9) translateY(20px)} to{opacity:1;transform:scale(1) translateY(0)} }
+
+        /* ========== 指标卡片 ========== */
+        .metric-card {
+            position: relative;
+            overflow: hidden;
+        }
+        .metric-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0;
+            width: 4px; height: 100%;
+            border-radius: 4px 0 0 4px;
+        }
+        .metric-card.normal::before { background: var(--suc); }
+        .metric-card.warning::before { background: var(--acc); }
+        .metric-card.danger::before { background: var(--dng); }
+
+        /* ========== 进度条 ========== */
+        .progress-bar {
+            height: 8px;
+            background: #E0F2FE;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            border-radius: 4px;
+            background: linear-gradient(90deg, var(--pri), var(--pri-light));
+            transition: width 0.6s ease;
+        }
+
+        /* ========== 头像 ========== */
+        .avatar {
+            width: 40px; height: 40px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            color: white; font-weight: 700;
+            flex-shrink: 0;
+        }
+        .avatar-sm { width: 32px; height: 32px; font-size: 13px; }
+        .avatar-lg { width: 56px; height: 56px; font-size: 20px; }
+        .avatar-xl { width: 72px; height: 72px; font-size: 26px; }
+
+        /* ========== 标签切换 ========== */
+        .tab-bar {
+            display: flex;
+            gap: 4px;
+            background: #E0F2F1;
+            border-radius: 14px;
+            padding: 4px;
+            overflow-x: auto;
+        }
+        .tab-item {
+            padding: 8px 16px;
+            border-radius: 10px;
+            font-weight: 500;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: var(--text-muted);
+            font-size: inherit;
+            border: none;
+            background: transparent;
+        }
+        .tab-item.active {
+            background: white;
+            color: var(--pri);
+            box-shadow: 0 2px 8px rgba(13,148,136,0.15);
+        }
+        .tab-item:hover:not(.active) { color: var(--text); }
+
+        /* ========== 下拉选择 ========== */
+        .select-field {
+            appearance: none;
+            padding: 10px 36px 10px 14px;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            font-size: inherit;
+            color: var(--text);
+            background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%230D9488' d='M1.4 0L6 4.6 10.6 0 12 1.4l-6 6-6-6z'/%3E%3C/svg%3E") right 12px center no-repeat;
+            cursor: pointer;
+            outline: none;
+            font-family: inherit;
+        }
+        .select-field:focus { border-color: var(--pri); }
+
+        /* ========== 页面过渡 ========== */
+        .page-enter { animation: pageIn 0.3s ease-out; }
+        @keyframes pageIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+        /* ========== 通知红点 ========== */
+        .badge-dot {
+            position: absolute; top: -2px; right: -2px;
+            width: 10px; height: 10px;
+            background: var(--dng);
+            border-radius: 50%;
+            border: 2px solid white;
+        }
+
+        /* ========== 免责声明 ========== */
+        .disclaimer {
+            background: #FEF3C7;
+            border: 1px solid #FDE68A;
+            border-radius: 10px;
+            padding: 12px 16px;
+            font-size: 12px;
+            color: #92400E;
+            line-height: 1.6;
+        }
+
+        /* ========== 数据录入大号输入 ========== */
+        .big-input {
+            font-size: 48px;
+            font-weight: 700;
+            text-align: center;
+            border: none;
+            border-bottom: 3px solid var(--border);
+            border-radius: 0;
+            padding: 16px 8px;
+            outline: none;
+            width: 100%;
+            color: var(--pri-dark);
+            background: transparent;
+            font-family: inherit;
+        }
+        .big-input:focus { border-bottom-color: var(--pri); }
+        .big-input::placeholder { color: #c0deda; font-weight: 400; }
+
+        /* ========== 排行榜 ========== */
+        .rank-item {
+            display: flex; align-items: center; gap: 12px;
+            padding: 12px 0;
+            border-bottom: 1px solid #F0FDFA;
+        }
+        .rank-item:last-child { border-bottom: none; }
+        .rank-num {
+            width: 28px; height: 28px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 13px;
+        }
+        .rank-1 { background: linear-gradient(135deg,#F59E0B,#FBBF24); color: white; }
+        .rank-2 { background: linear-gradient(135deg,#94A3B8,#CBD5E1); color: white; }
+        .rank-3 { background: linear-gradient(135deg,#D97706,#F59E0B); color: white; }
+        .rank-other { background: #E0F2F1; color: var(--text-muted); }
+
+        /* ========== 响应式 ========== */
+        @media (max-width: 767px) {
+            .desktop-nav { display: none !important; }
+            .mobile-nav { display: flex !important; }
+            .main-content { padding-bottom: 80px !important; }
+        }
+        @media (min-width: 768px) and (max-width: 1279px) {
+            .desktop-nav { display: flex !important; }
+            .mobile-nav { display: none !important; }
+        }
+        @media (min-width: 1280px) {
+            .desktop-nav { display: flex !important; }
+            .mobile-nav { display: none !important; }
+        }
+
+        /* ========== 减弱动画 ========== */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        /* ========== 滚动条 ========== */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #99F6E4; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #5EEAD4; }
+    </style>
+</head>
+<body>
+    <!-- ========== 认证页 ========== -->
+    <div id="auth-page" class="auth-bg flex items-center justify-center p-4">
+        <div class="auth-orb"></div>
+        <div class="auth-orb"></div>
+        <div class="auth-orb"></div>
+        <div class="auth-orb"></div>
+        <div class="auth-card w-full max-w-md p-8" id="auth-card">
+            <!-- 由JS渲染 -->
+        </div>
+    </div>
+
+    <!-- ========== 主应用 ========== -->
+    <div id="app" style="display:none" class="font-medium">
+        <!-- 桌面端顶部导航 -->
+        <header class="desktop-nav hidden items-center px-6 lg:px-10 h-16" id="desktop-nav-bar">
+            <div class="flex items-center gap-3 mr-8">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-pri-600 to-cyan-500 flex items-center justify-center">
+                    <span class="material-icons-round text-white" style="font-size:20px">favorite</span>
+                </div>
+                <span class="font-bold text-lg text-pri-800">康预</span>
+            </div>
+            <nav class="flex items-center gap-2" id="desktop-nav-links">
+                <a class="nav-link active" data-page="dashboard" role="button" tabindex="0">
+                    <span class="material-icons-round mr-1" style="font-size:18px;vertical-align:-3px">dashboard</span>首页
+                </a>
+                <a class="nav-link" data-page="health-input" role="button" tabindex="0">
+                    <span class="material-icons-round mr-1" style="font-size:18px;vertical-align:-3px">edit_note</span>健康数据
+                </a>
+                <a class="nav-link" data-page="family" role="button" tabindex="0">
+                    <span class="material-icons-round mr-1" style="font-size:18px;vertical-align:-3px">group</span>家庭圈
+                </a>
+                <a class="nav-link" data-page="tasks" role="button" tabindex="0">
+                    <span class="material-icons-round mr-1" style="font-size:18px;vertical-align:-3px">task_alt</span>任务
+                </a>
+            </nav>
+            <div class="ml-auto flex items-center gap-4">
+                <button class="relative p-2 rounded-full hover:bg-pri-50 transition" id="nav-notification-btn" aria-label="通知">
+                    <span class="material-icons-round text-pri-700" style="font-size:22px">notifications_none</span>
+                    <span class="badge-dot" id="nav-badge"></span>
+                </button>
+                <div class="flex items-center gap-2 cursor-pointer hover:bg-pri-50 rounded-full px-3 py-1.5 transition" id="nav-avatar-btn">
+                    <div class="avatar avatar-sm" style="background:linear-gradient(135deg,#0D9488,#0891B2)" id="nav-avatar">朱</div>
+                    <span class="text-sm font-medium text-pri-800" id="nav-username">朱小明</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- 主内容区 -->
+        <main class="main-content pt-20 md:pt-20 px-4 md:px-6 lg:px-10 pb-24 max-w-7xl mx-auto" id="main-content">
+            <!-- 由JS动态渲染 -->
+        </main>
+
+        <!-- 移动端底部导航 -->
+        <nav class="mobile-nav hidden justify-around" id="mobile-nav-bar">
+            <div class="nav-item active" data-page="dashboard">
+                <span class="material-icons-round">dashboard</span>
+                <span>首页</span>
+            </div>
+            <div class="nav-item" data-page="health-input">
+                <span class="material-icons-round">edit_note</span>
+                <span>健康</span>
+            </div>
+            <div class="nav-item" data-page="family">
+                <span class="material-icons-round">group</span>
+                <span>家庭</span>
+            </div>
+            <div class="nav-item" data-page="tasks">
+                <span class="material-icons-round">task_alt</span>
+                <span>任务</span>
+            </div>
+            <div class="nav-item" data-page="profile">
+                <span class="material-icons-round">person</span>
+                <span>我的</span>
+            </div>
+        </nav>
+    </div>
+
+    <!-- Toast容器 -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- 弹窗容器 -->
+    <div class="modal-overlay" id="modal-overlay">
+        <div class="modal-box" id="modal-box"></div>
+    </div>
+
+<script>
+// ==================== 模拟数据 ====================
+const AVATAR_COLORS = [
+    'linear-gradient(135deg,#0D9488,#0891B2)',
+    'linear-gradient(135deg,#7C3AED,#A78BFA)',
+    'linear-gradient(135deg,#DC2626,#F87171)',
+    'linear-gradient(135deg,#D97706,#FBBF24)',
+    'linear-gradient(135deg,#2563EB,#60A5FA)',
+    'linear-gradient(135deg,#059669,#34D399)'
+];
+
+// 当前用户
+const currentUser = {
+    id: 1, name: '朱小明', phone: '138****6789',
+    role: 'admin', familyId: 1, avatarColor: AVATAR_COLORS[0]
+};
+
+// 家庭圈
+const family = { id: 1, name: '朱家健康圈', inviteCode: 'A3K9M2', createdAt: '2026-04-10' };
+
+// 家庭成员
+const members = [
+    { id: 1, name: '朱小明', role: '管理员', color: AVATAR_COLORS[0] },
+    { id: 2, name: '王翠花', role: '成员', color: AVATAR_COLORS[1] },
+    { id: 3, name: '朱大明', role: '成员', color: AVATAR_COLORS[2] }
+];
+
+// 日期工具
+function fmtDate(d) {
+    const dd = d instanceof Date ? d : new Date(d);
+    return `${dd.getFullYear()}-${String(dd.getMonth()+1).padStart(2,'0')}-${String(dd.getDate()).padStart(2,'0')}`;
+}
+function fmtDateShort(d) {
+    const dd = d instanceof Date ? d : new Date(d);
+    return `${dd.getMonth()+1}/${dd.getDate()}`;
+}
+
+// 生成近30天模拟血压数据（三个成员）
+function genBPData(memberId, baseSys, trend) {
+    const data = [];
+    const now = new Date();
+    for (let i = 29; i >= 0; i--) {
+        const d = new Date(now); d.setDate(d.getDate() - i);
+        const sys = Math.round(baseSys + (30 - i) * trend + (Math.random() - 0.5) * 8);
+        const dia = Math.round(sys * 0.58 + (Math.random() - 0.5) * 5);
+        data.push({ date: fmtDate(d), systolic: sys, diastolic: dia, memberId });
+    }
+    return data;
+}
+function genSingleData(memberId, metric, base, trend, range) {
+    const data = [];
+    const now = new Date();
+    for (let i = 29; i >= 0; i--) {
+        const d = new Date(now); d.setDate(d.getDate() - i);
+        const val = Math.round((base + (30 - i) * trend + (Math.random() - 0.5) * range) * 10) / 10;
+        data.push({ date: fmtDate(d), value: Math.max(0, val), memberId, metric });
+    }
+    return data;
+}
+
+// 所有健康记录
+const healthRecords = [
+    ...genBPData(1, 118, 0.15),
+    ...genBPData(2, 135, 0.25),
+    ...genBPData(3, 128, 0.2),
+    ...genSingleData(1, 'bloodSugar', 5.1, 0.005, 0.4),
+    ...genSingleData(2, 'bloodSugar', 6.8, 0.02, 0.6),
+    ...genSingleData(3, 'bloodSugar', 6.2, 0.015, 0.5),
+    ...genSingleData(1, 'weight', 68, 0.02, 0.3),
+    ...genSingleData(2, 'weight', 62, -0.01, 0.2),
+    ...genSingleData(3, 'weight', 72, 0.03, 0.4),
+    ...genSingleData(1, 'temperature', 36.5, 0, 0.2),
+    ...genSingleData(2, 'temperature', 36.6, 0, 0.15),
+    ...genSingleData(3, 'temperature', 36.4, 0, 0.2),
+    ...genSingleData(1, 'sleep', 7.2, 0.01, 0.8),
+    ...genSingleData(2, 'sleep', 6.5, 0, 1.0),
+    ...genSingleData(3, 'sleep', 6.8, -0.01, 0.9),
+    ...genSingleData(1, 'steps', 7500, 50, 2000),
+    ...genSingleData(2, 'steps', 3200, 20, 1500),
+    ...genSingleData(3, 'steps', 4500, 30, 1800),
+];
+
+// 指标定义
+const metrics = {
+    bloodPressure: { name: '血压', unit: 'mmHg', icon: 'monitor_heart', normalSys: [90, 140], normalDia: [60, 90], color: '#0D9488' },
+    bloodSugar: { name: '血糖', unit: 'mmol/L', icon: 'water_drop', normal: [3.9, 6.1], color: '#7C3AED' },
+    weight: { name: '体重', unit: 'kg', icon: 'monitor_weight', normal: null, color: '#2563EB' },
+    temperature: { name: '体温', unit: '°C', icon: 'thermostat', normal: [36.0, 37.3], color: '#DC2626' },
+    sleep: { name: '睡眠', unit: 'h', icon: 'bedtime', normal: [7, 9], color: '#6366F1' },
+    steps: { name: '步数', unit: '步', icon: 'directions_walk', normal: [6000, 15000], color: '#059669' }
+};
+
+// 任务数据
+const tasks = [
+    { id: 1, name: '每日测量血压', type: 'measurement', target: '每日早晚各一次', startDate: '2026-04-15', endDate: '2026-05-15', status: 'active',
+      participants: [
+        { memberId: 1, name: '朱小明', required: 30, completed: 22, color: AVATAR_COLORS[0] },
+        { memberId: 2, name: '王翠花', required: 30, completed: 18, color: AVATAR_COLORS[1] },
+        { memberId: 3, name: '朱大明', required: 30, completed: 20, color: AVATAR_COLORS[2] }
+      ]
+    },
+    { id: 2, name: '每日步行8000步', type: 'exercise', target: '每天至少8000步', startDate: '2026-04-20', endDate: '2026-05-20', status: 'active',
+      participants: [
+        { memberId: 1, name: '朱小明', required: 30, completed: 8, color: AVATAR_COLORS[0] },
+        { memberId: 2, name: '王翠花', required: 30, completed: 3, color: AVATAR_COLORS[1] },
+        { memberId: 3, name: '朱大明', required: 30, completed: 5, color: AVATAR_COLORS[2] }
+      ]
+    },
+    { id: 3, name: '按时服用降压药', type: 'medication', target: '每日8:00和20:00', startDate: '2026-04-01', endDate: '2026-04-30', status: 'completed',
+      participants: [
+        { memberId: 2, name: '王翠花', required: 30, completed: 30, color: AVATAR_COLORS[1] },
+        { memberId: 3, name: '朱大明', required: 30, completed: 28, color: AVATAR_COLORS[2] }
+      ]
+    }
+];
+
+// 积分排行榜
+const points = [
+    { memberId: 1, name: '朱小明', score: 380, streak: 7, color: AVATAR_COLORS[0] },
+    { memberId: 3, name: '朱大明', score: 310, streak: 5, color: AVATAR_COLORS[2] },
+    { memberId: 2, name: '王翠花', score: 240, streak: 3, color: AVATAR_COLORS[1] }
+];
+
+// 提醒记录
+const reminders = [
+    { id: 1, from: '朱小明', content: '妈妈，今天记得测血压哦', time: '10分钟前', read: false },
+    { id: 2, from: '朱小明', content: '爸爸，今天走路达标了吗？', time: '2小时前', read: false },
+    { id: 3, from: '系统', content: '王翠花的血压近7天呈上升趋势，请注意', time: '昨天', read: true }
+];
+
+// ==================== 状态管理 ====================
+let state = {
+    currentPage: 'dashboard',
+    authMode: 'login', // login | register
+    loggedIn: false,
+    fontSize: 'medium',
+    healthInputTab: 'bloodPressure',
+    trendMember: '1',
+    trendMetric: 'bloodPressure',
+    trendRange: 30,
+    taskFilter: 'all'
+};
+
+// ==================== 工具函数 ====================
+function $(sel) { return document.querySelector(sel); }
+function $$(sel) { return document.querySelectorAll(sel); }
+function getInitial(name) { return name ? name.charAt(name.length - (name.length > 2 ? 2 : 1)) : '?'; }
+
+function showToast(msg, type = 'info') {
+    const container = $('#toast-container');
+    const icons = { success: 'check_circle', error: 'error', warning: 'warning', info: 'info' };
+    const t = document.createElement('div');
+    t.className = `toast toast-${type}`;
+    t.innerHTML = `<span class="material-icons-round" style="font-size:20px">${icons[type]}</span><span>${msg}</span>`;
+    container.appendChild(t);
+    setTimeout(() => {
+        t.style.animation = 'toastOut 0.3s ease-in forwards';
+        setTimeout(() => t.remove(), 300);
+    }, 3000);
+}
+
+function showModal(html) {
+    $('#modal-box').innerHTML = html;
+    $('#modal-overlay').classList.add('show');
+}
+function closeModal() {
+    $('#modal-overlay').classList.remove('show');
+}
+ $('#modal-overlay').addEventListener('click', (e) => {
+    if (e.target === $('#modal-overlay')) closeModal();
+});
+
+function getMemberById(id) { return members.find(m => m.id === id); }
+
+// 获取指定成员的最新指标值
+function getLatestMetric(memberId, metricKey) {
+    if (metricKey === 'bloodPressure') {
+        const recs = healthRecords.filter(r => r.memberId === memberId && r.systolic);
+        const latest = recs[recs.length - 1];
+        return latest ? { value: `${latest.systolic}/${latest.diastolic}`, systolic: latest.systolic, diastolic: latest.diastolic } : null;
+    }
+    const recs = healthRecords.filter(r => r.memberId === memberId && r.metric === metricKey);
+    const latest = recs[recs.length - 1];
+    return latest ? { value: latest.value } : null;
+}
+
+// 判断指标是否正常
+function checkMetricStatus(memberId, metricKey) {
+    const m = metrics[metricKey];
+    const latest = getLatestMetric(memberId, metricKey);
+    if (!latest) return 'normal';
+    if (metricKey === 'bloodPressure') {
+        const s = latest.systolic, d = latest.diastolic;
+        if (s > m.normalSys[1] || s < m.normalSys[0] || d > m.normalDia[1] || d < m.normalDia[0]) return 'danger';
+        if (s > m.normalSys[1] - 10 || d > m.normalDia[1] - 5) return 'warning';
+        return 'normal';
+    }
+    if (!m.normal) return 'normal';
+    const v = latest.value;
+    if (v > m.normal[1] || v < m.normal[0]) return 'danger';
+    if (v > m.normal[1] * 0.95 || v < m.normal[0] * 1.05) return 'warning';
+    return 'normal';
+}
+
+// 线性回归计算
+function linearRegression(data) {
+    const n = data.length;
+    if (n < 3) return null;
+    let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0, sumY2 = 0;
+    for (let i = 0; i < n; i++) {
+        sumX += i; sumY += data[i]; sumXY += i * data[i];
+        sumX2 += i * i; sumY2 += data[i] * data[i];
+    }
+    const denom = n * sumX2 - sumX * sumX;
+    if (Math.abs(denom) < 1e-10) return null;
+    const slope = (n * sumXY - sumX * sumY) / denom;
+    const intercept = (sumY - slope * sumX) / n;
+    const ssRes = data.reduce((s, v, i) => s + Math.pow(v - (slope * i + intercept), 2), 0);
+    const ssTot = data.reduce((s, v) => s + Math.pow(v - sumY / n, 2), 0);
+    const r2 = ssTot > 0 ? 1 - ssRes / ssTot : 0;
+    return { slope, intercept, r2 };
+}
+
+// ==================== 页面渲染函数 ====================
+
+// ---------- 认证页 ----------
+function renderAuth() {
+    const isLogin = state.authMode === 'login';
+    $('#auth-card').innerHTML = `
+        <div class="text-center mb-6">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-pri-600 to-cyan-500 mb-4 shadow-lg">
+                <span class="material-icons-round text-white" style="font-size:32px">favorite</span>
+            </div>
+            <h1 class="text-2xl font-bold text-pri-900">康预</h1>
+            <p class="text-sm text-pri-700 mt-1">面向家庭的健康趋势预测与协同干预系统</p>
+        </div>
+        <div class="flex bg-pri-50 rounded-xl p-1 mb-6">
+            <button class="flex-1 py-2.5 rounded-lg text-sm font-semibold transition ${isLogin ? 'bg-white text-pri-700 shadow-sm' : 'text-pri-600'}" onclick="state.authMode='login';renderAuth()">登录</button>
+            <button class="flex-1 py-2.5 rounded-lg text-sm font-semibold transition ${!isLogin ? 'bg-white text-pri-700 shadow-sm' : 'text-pri-600'}" onclick="state.authMode='register';renderAuth()">注册</button>
+        </div>
+        <form id="auth-form" onsubmit="handleAuth(event)">
+            ${!isLogin ? '<div class="mb-4"><label class="block text-sm font-medium text-pri-800 mb-1.5">昵称</label><input class="input-field" type="text" placeholder="请输入昵称" id="auth-nickname" required></div>' : ''}
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-pri-800 mb-1.5">${isLogin ? '邮箱/手机号' : '邮箱'}</label>
+                <input class="input-field" type="text" placeholder="${isLogin ? '请输入邮箱或手机号' : '请输入邮箱'}" id="auth-account" required>
+            </div>
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-pri-800 mb-1.5">密码</label>
+                <input class="input-field" type="password" placeholder="请输入密码" id="auth-password" required minlength="6">
+            </div>
+            ${isLogin ? '<div class="flex justify-end mb-4"><a class="text-sm text-pri-600 hover:text-pri-700 cursor-pointer" onclick="showToast(\'验证码已发送到邮箱\',\'info\')">忘记密码？</a></div>' : ''}
+            <button type="submit" class="btn-primary w-full text-base">${isLogin ? '登 录' : '注 册'}</button>
+        </form>
+        <div class="disclaimer mt-5">
+            <span class="material-icons-round" style="font-size:14px;vertical-align:-2px">info</span>
+            本系统预测结果仅供参考，不作为医疗诊断依据。健康数据仅限家庭圈内共享。
+        </div>
+    `;
+}
+
+function handleAuth(e) {
+    e.preventDefault();
+    const account = $('#auth-account').value.trim();
+    const password = $('#auth-password').value;
+    if (!account || !password) { showToast('请填写完整信息', 'warning'); return; }
+    if (password.length < 6) { showToast('密码长度不少于6位', 'warning'); return; }
+
+    if (state.authMode === 'register') {
+        const nickname = $('#auth-nickname')?.value?.trim();
+        if (!nickname) { showToast('请填写昵称', 'warning'); return; }
+        showToast('注册成功，请登录', 'success');
+        state.authMode = 'login';
+        renderAuth();
+    } else {
+        state.loggedIn = true;
+        showToast('登录成功，欢迎回来', 'success');
+        $('#auth-page').style.display = 'none';
+        $('#app').style.display = 'block';
+        navigate('dashboard');
+    }
+}
+
+// ---------- 仪表盘 ----------
+function renderDashboard() {
+    const now = new Date();
+    const dateStr = `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日 ${['日','一','二','三','四','五','六'][now.getDay()]}`;
+
+    // 获取当前用户各项指标最新值和状态
+    const metricCards = Object.entries(metrics).map(([key, m]) => {
+        const latest = getLatestMetric(1, key);
+        const status = checkMetricStatus(1, key);
+        const statusLabel = { normal: '正常', warning: '偏高', danger: '异常' }[status];
+        const statusTag = status === 'normal' ? 'tag-success' : status === 'warning' ? 'tag-warning' : 'tag-danger';
+        return `
+            <div class="card metric-card ${status} p-4 cursor-pointer" onclick="navigateToTrend('${key}')">
+                <div class="flex items-start justify-between mb-2">
+                    <div class="flex items-center gap-2">
+                        <span class="material-icons-round" style="font-size:20px;color:${m.color}">${m.icon}</span>
+                        <span class="text-sm font-medium text-pri-800">${m.name}</span>
+                    </div>
+                    <span class="tag ${statusTag}">${statusLabel}</span>
+                </div>
+                <div class="text-2xl font-bold text-pri-900">${latest ? latest.value : '--'}</div>
+                <div class="text-xs text-pri-600 mt-1">${latest ? m.unit : ''}</div>
+            </div>
+        `;
+    }).join('');
+
+    // 近7天血压迷你数据
+    const bp7 = healthRecords.filter(r => r.memberId === 1 && r.systolic).slice(-7);
+
+    // 进行中任务
+    const activeTasks = tasks.filter(t => t.status === 'active').slice(0, 2);
+
+    $('#main-content').innerHTML = `
+        <div class="page-enter">
+            <!-- 顶部欢迎 -->
+            <div class="mb-6">
+                <h1 class="text-xl md:text-2xl font-bold text-pri-900">早上好，${currentUser.name}</h1>
+                <p class="text-sm text-pri-600 mt-1 flex items-center gap-1">
+                    <span class="material-icons-round" style="font-size:16px">calendar_today</span>${dateStr}
+                </p>
+            </div>
+
+            <!-- 指标卡片 -->
+            <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4 mb-6">
+                ${metricCards}
+            </div>
+
+            <!-- 近7天血压趋势 -->
+            <div class="card-static p-5 mb-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="font-bold text-pri-900 flex items-center gap-2">
+                        <span class="material-icons-round" style="font-size:20px;color:var(--pri)">show_chart</span>近7天血压趋势
+                    </h2>
+                    <button class="text-sm text-pri-600 hover:text-pri-700 font-medium" onclick="navigate('health-trend')">查看详情</button>
+                </div>
+                <div id="mini-bp-chart" style="width:100%;height:200px"></div>
+            </div>
+
+            <!-- 家庭任务 -->
+            <div class="card-static p-5">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="font-bold text-pri-900 flex items-center gap-2">
+                        <span class="material-icons-round" style="font-size:20px;color:var(--pri)">assignment</span>进行中的任务
+                    </h2>
+                    <button class="text-sm text-pri-600 hover:text-pri-700 font-medium" onclick="navigate('tasks')">全部任务</button>
+                </div>
+                <div class="space-y-4">
+                    ${activeTasks.map(t => {
+                        const totalP = t.participants.length;
+                        const avgProgress = Math.round(t.participants.reduce((s, p) => s + p.completed / p.required * 100, 0) / totalP);
+                        return `
+                            <div class="flex items-center gap-4">
+                                <div class="flex-1 min-w-0">
+                                    <div class="font-medium text-pri-900 truncate">${t.name}</div>
+                                    <div class="flex items-center gap-3 mt-2">
+                                        <div class="progress-bar flex-1"><div class="progress-fill" style="width:${avgProgress}%"></div></div>
+                                        <span class="text-xs font-semibold text-pri-700">${avgProgress}%</span>
+                                    </div>
+                                </div>
+                                <div class="flex -space-x-2">
+                                    ${t.participants.map(p => `<div class="avatar avatar-sm border-2 border-white" style="background:${p.color}">${getInitial(p.name)}</div>`).join('')}
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        </div>
+    `;
+
+    // 渲染迷你血压图表
+    setTimeout(() => renderMiniBPChart(bp7), 50);
+}
+
+function renderMiniBPChart(data) {
+    const dom = document.getElementById('mini-bp-chart');
+    if (!dom) return;
+    const chart = echarts.init(dom);
+    chart.setOption({
+        grid: { top: 20, right: 20, bottom: 30, left: 45 },
+        tooltip: {
+            trigger: 'axis',
+            backgroundColor: 'rgba(255,255,255,0.95)',
+            borderColor: '#99F6E4',
+            textStyle: { color: '#134E4A', fontSize: 12 },
+            formatter: params => {
+                let s = params[0].axisValue + '<br/>';
+                params.forEach(p => { s += `${p.marker} ${p.seriesName}: ${p.value} mmHg<br/>`; });
+                return s;
+            }
+        },
+        xAxis: {
+            type: 'category',
+            data: data.map(d => fmtDateShort(d.date)),
+            axisLine: { lineStyle: { color: '#99F6E4' } },
+            axisLabel: { color: '#5F9EA0', fontSize: 11 },
+            axisTick: { show: false }
+        },
+        yAxis: {
+            type: 'value',
+            min: 60, max: 160,
+            axisLine: { show: false },
+            axisLabel: { color: '#5F9EA0', fontSize: 11 },
+            splitLine: { lineStyle: { color: '#E0F2F1', type: 'dashed' } }
+        },
+        series: [
+            {
+                name: '收缩压', type: 'line', data: data.map(d => d.systolic),
+                smooth: true, symbol: 'circle', symbolSize: 6,
+                lineStyle: { color: '#0D9488', width: 2.5 },
+                itemStyle: { color: '#0D9488' },
+                areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                    { offset: 0, color: 'rgba(13,148,136,0.15)' },
+                    { offset: 1, color: 'rgba(13,148,136,0)' }
+                ])}
+            },
+            {
+                name: '舒张压', type: 'line', data: data.map(d => d.diastolic),
+                smooth: true, symbol: 'circle', symbolSize: 6,
+                lineStyle: { color: '#7C3AED', width: 2 },
+                itemStyle: { color: '#7C3AED' }
+            }
+        ]
+    });
+    window.addEventListener('resize', () => chart.resize());
+}
+
+// ---------- 数据录入页 ----------
+function renderHealthInput() {
+    const tabs = Object.entries(metrics).map(([key, m]) => `
+        <button class="tab-item ${state.healthInputTab === key ? 'active' : ''}" onclick="state.healthInputTab='${key}';renderHealthInput()">
+            <span class="material-icons-round mr-1" style="font-size:16px;vertical-align:-3px">${m.icon}</span>${m.name}
+        </button>
+    `).join('');
+
+    const m = metrics[state.healthInputTab];
+    const isBP = state.healthInputTab === 'bloodPressure';
+
+    const now = new Date();
+    const timeStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}T${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+
+    $('#main-content').innerHTML = `
+        <div class="page-enter max-w-lg mx-auto">
+            <h1 class="text-xl font-bold text-pri-900 mb-4">录入健康数据</h1>
+            <div class="tab-bar mb-6">${tabs}</div>
+            <div class="card-static p-6">
+                <div class="text-center mb-2">
+                    <span class="material-icons-round" style="font-size:40px;color:${m.color}">${m.icon}</span>
+                </div>
+                ${isBP ? `
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label class="block text-sm text-pri-600 mb-2 text-center">收缩压</label>
+                            <input type="number" class="big-input" placeholder="120" id="input-sys" min="60" max="250">
+                            <div class="text-xs text-center text-pri-600 mt-1">mmHg</div>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-pri-600 mb-2 text-center">舒张压</label>
+                            <input type="number" class="big-input" placeholder="80" id="input-dia" min="40" max="150">
+                            <div class="text-xs text-center text-pri-600 mt-1">mmHg</div>
+                        </div>
+                    </div>
+                ` : `
+                    <div class="mb-4">
+                        <label class="block text-sm text-pri-600 mb-2 text-center">${m.name}</label>
+                        <input type="number" step="0.1" class="big-input" placeholder="${m.normal ? m.normal[0] : '0'}" id="input-value">
+                        <div class="text-xs text-center text-pri-600 mt-1">${m.unit}</div>
+                    </div>
+                `}
+                ${m.normal ? `<div class="text-xs text-center text-pri-500 mb-4">正常范围：${m.normal[0]} ~ ${m.normal[1]} ${m.unit}</div>` : ''}
+                <div class="mb-4">
+                    <label class="block text-sm text-pri-600 mb-1.5">测量时间</label>
+                    <input type="datetime-local" class="input-field" id="input-time" value="${timeStr}">
+                </div>
+                <div class="mb-6">
+                    <label class="block text-sm text-pri-600 mb-1.5">备注（选填）</label>
+                    <textarea class="input-field" rows="2" placeholder="如：餐后2小时" id="input-note"></textarea>
+                </div>
+                <button class="btn-primary w-full text-base" onclick="handleSaveRecord()">
+                    <span class="material-icons-round" style="font-size:20px">save</span>保存记录
+                </button>
+            </div>
+        </div>
+    `;
+}
+
+function handleSaveRecord() {
+    const isBP = state.healthInputTab === 'bloodPressure';
+    let abnormal = false;
+
+    if (isBP) {
+        const sys = parseInt($('#input-sys').value);
+        const dia = parseInt($('#input-dia').value);
+        if (!sys || !dia) { showToast('请填写收缩压和舒张压', 'warning'); return; }
+        if (sys < 60 || sys > 250 || dia < 40 || dia > 150) abnormal = true;
+    } else {
+        const val = parseFloat($('#input-value').value);
+        if (!val && val !== 0) { showToast('请填写数据', 'warning'); return; }
+        const m = metrics[state.healthInputTab];
+        if (m.normal && (val < m.normal[0] * 0.7 || val > m.normal[1] * 1.5)) abnormal = true;
+    }
+
+    if (abnormal) {
+        showModal(`
+            <div class="text-center">
+                <span class="material-icons-round text-acc-500" style="font-size:48px">warning</span>
+                <h3 class="text-lg font-bold text-pri-900 mt-3 mb-2">数值异常确认</h3>
+                <p class="text-sm text-pri-600 mb-6">您输入的数值超出正常范围较多，请确认测量是否准确。</p>
+                <div class="flex gap-3">
+                    <button class="btn-outline flex-1" onclick="closeModal()">重新填写</button>
+                    <button class="btn-primary flex-1" onclick="confirmSave()">确认保存</button>
+                </div>
+            </div>
+        `);
+    } else {
+        confirmSave();
+    }
+}
+
+function confirmSave() {
+    closeModal();
+    showToast('数据保存成功', 'success');
+}
+
+// ---------- 趋势分析页 ----------
+function renderHealthTrend() {
+    const memberOptions = members.map(m => `<option value="${m.id}" ${state.trendMember == m.id ? 'selected' : ''}>${m.name}</option>`).join('');
+    const metricOptions = Object.entries(metrics).map(([k, m]) => `<option value="${k}" ${state.trendMetric === k ? 'selected' : ''}>${m.name}</option>`).join('');
+    const rangeOptions = [[7,'近7天'],[30,'近30天'],[90,'近90天']].map(([v, l]) => `<option value="${v}" ${state.trendRange == v ? 'selected' : ''}>${l}</option>`).join('');
+
+    $('#main-content').innerHTML = `
+        <div class="page-enter">
+            <div class="flex items-center justify-between mb-4">
+                <h1 class="text-xl font-bold text-pri-900">趋势分析</h1>
+                <button class="btn-outline text-sm py-2 px-4" onclick="navigate('health-input')">
+                    <span class="material-icons-round" style="font-size:18px">add</span>录入数据
+                </button>
+            </div>
+
+            <!-- 筛选栏 -->
+            <div class="card-static p-4 mb-4">
+                <div class="flex flex-wrap gap-3">
+                    <div class="flex-1 min-w-[120px]">
+                        <label class="block text-xs text-pri-600 mb-1">家庭成员</label>
+                        <select class="select-field w-full" onchange="state.trendMember=this.value;renderHealthTrend()">${memberOptions}</select>
+                    </div>
+                    <div class="flex-1 min-w-[120px]">
+                        <label class="block text-xs text-pri-600 mb-1">健康指标</label>
+                        <select class="select-field w-full" onchange="state.trendMetric=this.value;renderHealthTrend()">${metricOptions}</select>
+                    </div>
+                    <div class="flex-1 min-w-[120px]">
+                        <label class="block text-xs text-pri-600 mb-1">时间范围</label>
+                        <select class="select-field w-full" onchange="state.trendRange=parseInt(this.value);renderHealthTrend()">${rangeOptions}</select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 图表 -->
+            <div class="card-static p-5 mb-4">
+                <div id="trend-chart" style="width:100%;height:360px"></div>
+            </div>
+
+            <!-- 统计摘要 -->
+            <div id="trend-stats" class="grid grid-cols-3 gap-3 mb-4"></div>
+
+            <!-- 预警区域 -->
+            <div id="trend-alert"></div>
+        </div>
+    `;
+
+    setTimeout(() => renderTrendChart(), 50);
+}
+
+function renderTrendChart() {
+    const dom = document.getElementById('trend-chart');
+    if (!dom) return;
+    const chart = echarts.init(dom);
+    const mid = parseInt(state.trendMember);
+    const mk = state.trendMetric;
+    const m = metrics[mk];
+    const range = state.trendRange;
+
+    let data, dates, values;
+    if (mk === 'bloodPressure') {
+        const recs = healthRecords.filter(r => r.memberId === mid && r.systolic).slice(-range);
+        dates = recs.map(r => fmtDateShort(r.date));
+        values = recs.map(r => r.systolic);
+    } else {
+        const recs = healthRecords.filter(r => r.memberId === mid && r.metric === mk).slice(-range);
+        dates = recs.map(r => fmtDateShort(r.date));
+        values = recs.map(r => r.value);
+    }
+
+    // 线性回归预测
+    const reg = linearRegression(values);
+    const predictDates = [];
+    const predictValues = [];
+    const lastDate = new Date(dates[dates.length - 1]);
+    for (let i = 1; i <= 7; i++) {
+        const d = new Date(lastDate); d.setDate(d.getDate() + i);
+        predictDates.push(fmtDateShort(d));
+        if (reg) predictValues.push(Math.round((reg.intercept + reg.slope * (values.length - 1 + i)) * 10) / 10);
+        else predictValues.push(null);
+    }
+
+    // 正常范围
+    let normalMin, normalMax;
+    if (mk === 'bloodPressure') { normalMin = m.normalSys[0]; normalMax = m.normalSys[1]; }
+    else if (m.normal) { normalMin = m.normal[0]; normalMax = m.normal[1]; }
+
+    const allDates = [...dates, ...predictDates];
+    const actualData = values.map(v => v);
+    actualData.push(...new Array(7).fill(null));
+    const predictData = new Array(values.length - 1).fill(null);
+    predictData.push(values[values.length - 1], ...predictValues);
+
+    const series = [{
+        name: mk === 'bloodPressure' ? '收缩压' : m.name,
+        type: 'line', data: actualData, smooth: true,
+        symbol: 'circle', symbolSize: 5,
+        lineStyle: { color: m.color, width: 2.5 },
+        itemStyle: { color: m.color },
+        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: m.color + '20' }, { offset: 1, color: m.color + '00' }
+        ])}
+    }];
+
+    if (reg) {
+        series.push({
+            name: '趋势预测', type: 'line', data: predictData, smooth: true,
+            symbol: 'diamond', symbolSize: 6,
+            lineStyle: { color: '#F59E0B', width: 2, type: 'dashed' },
+            itemStyle: { color: '#F59E0B' }
+        });
+    }
+
+    if (normalMin != null) {
+        series.push(
+            { name: '正常上限', type: 'line', data: new Array(allDates.length).fill(normalMax), lineStyle: { color: '#10B981', width: 1, type: 'dotted' }, itemStyle: { color: '#10B981' }, symbol: 'none' },
+            { name: '正常下限', type: 'line', data: new Array(allDates.length).fill(normalMin), lineStyle: { color: '#10B981', width: 1, type: 'dotted' }, itemStyle: { color: '#10B981' }, symbol: 'none',
+                areaStyle: { color: 'rgba(16,185,129,0.06)' }, z: -1 }
+        );
+    }
+
+    // 如果是血压，加舒张压线
+    if (mk === 'bloodPressure') {
+        const recs = healthRecords.filter(r => r.memberId === mid && r.diastolic).slice(-range);
+        const diaData = recs.map(r => r.diastolic);
+        diaData.push(...new Array(7).fill(null));
+        series.splice(1, 0, {
+            name: '舒张压', type: 'line', data: diaData, smooth: true,
+            symbol: 'circle', symbolSize: 5,
+            lineStyle: { color: '#7C3AED', width: 2 },
+            itemStyle: { color: '#7C3AED' }
+        });
+    }
+
+    const yMin = normalMin != null ? Math.min(normalMin - 10, Math.min(...values) - 5) : Math.min(...values) - 5;
+    const yMax = normalMax != null ? Math.max(normalMax + 10, Math.max(...values) + 5) : Math.max(...values) + 5;
+
+    chart.setOption({
+        grid: { top: 40, right: 20, bottom: 40, left: 50 },
+        legend: { top: 0, textStyle: { color: '#5F9EA0', fontSize: 12 } },
+        tooltip: {
+            trigger: 'axis',
+            backgroundColor: 'rgba(255,255,255,0.95)',
+            borderColor: '#99F6E4',
+            textStyle: { color: '#134E4A', fontSize: 12 }
+        },
+        xAxis: {
+            type: 'category', data: allDates, boundaryGap: false,
+            axisLine: { lineStyle: { color: '#99F6E4' } },
+            axisLabel: { color: '#5F9EA0', fontSize: 11, interval: Math.floor(allDates.length / 8) },
+            axisTick: { show: false }
+        },
+        yAxis: {
+            type: 'value', min: yMin, max: yMax,
+            axisLine: { show: false },
+            axisLabel: { color: '#5F9EA0', fontSize: 11 },
+            splitLine: { lineStyle: { color: '#E0F2F1', type: 'dashed' } }
+        },
+        series
+    });
+
+    // 统计摘要
+    const avg = (values.reduce((a, b) => a + b, 0) / values.length).toFixed(1);
+    const max = Math.max(...values).toFixed(1);
+    const min = Math.min(...values).toFixed(1);
+    const statsDom = document.getElementById('trend-stats');
+    if (statsDom) {
+        statsDom.innerHTML = `
+            <div class="card-static p-4 text-center">
+                <div class="text-xs text-pri-600 mb-1">平均值</div>
+                <div class="text-xl font-bold text-pri-900">${avg}</div>
+                <div class="text-xs text-pri-500">${m.unit}</div>
+            </div>
+            <div class="card-static p-4 text-center">
+                <div class="text-xs text-pri-600 mb-1">最高值</div>
+                <div class="text-xl font-bold text-dng-600">${max}</div>
+                <div class="text-xs text-pri-500">${m.unit}</div>
+            </div>
+            <div class="card-static p-4 text-center">
+                <div class="text-xs text-pri-600 mb-1">最低值</div>
+                <div class="text-xl font-bold text-suc-600">${min}</div>
+                <div class="text-xs text-pri-500">${m.unit}</div>
+            </div>
+        `;
+    }
+
+    // 预警判断
+    const alertDom = document.getElementById('trend-alert');
+    if (alertDom && reg) {
+        const lastVal = values[values.length - 1];
+        const predVal = predictValues[predictValues.length - 1];
+        let alertLevel = 0, alertMsg = '', alertIcon = '', alertColor = '';
+        if (normalMin != null && (lastVal > normalMax || lastVal < normalMin)) {
+            alertLevel = 3; alertMsg = `当前${m.name}值${lastVal}已超出正常范围(${normalMin}~${normalMax})，建议尽快就医检查。`;
+            alertIcon = 'error'; alertColor = 'dng';
+        } else if (normalMax != null && predVal > normalMax) {
+            alertLevel = 2; alertMsg = `根据趋势预测，未来7天${m.name}可能超过正常上限${normalMax}，请加强关注。`;
+            alertIcon = 'warning'; alertColor = 'wrn';
+        } else if (Math.abs(reg.slope) > 0.5) {
+            alertLevel = 1; alertMsg = `${m.name}近${range}天变化幅度较大（趋势斜率: ${reg.slope > 0 ? '+' : ''}${reg.slope.toFixed(2)}），建议持续监测。`;
+            alertIcon = 'info'; alertColor = 'acc';
+        }
+        if (alertLevel > 0) {
+            const bgMap = { dng: '#FEE2E2', wrn: '#FEF3C7', acc: '#FEF3C7' };
+            const borderMap = { dng: '#FECACA', wrn: '#FDE68A', acc: '#FDE68A' };
+            const textMap = { dng: '#991B1B', wrn: '#92400E', acc: '#92400E' };
+            alertDom.innerHTML = `
+                <div class="card-static p-4" style="background:${bgMap[alertColor]};border-color:${borderMap[alertColor]}">
+                    <div class="flex items-start gap-3">
+                        <span class="material-icons-round" style="font-size:24px;color:${alertColor === 'dng' ? '#DC2626' : '#D97706'}">${alertIcon}</span>
+                        <div>
+                            <div class="font-bold text-sm mb-1" style="color:${textMap[alertColor]}">${alertLevel === 3 ? '危险预警' : alertLevel === 2 ? '趋势警告' : '关注提醒'}</div>
+                            <div class="text-sm" style="color:${textMap[alertColor]}">${alertMsg}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        } else {
+            alertDom.innerHTML = `
+                <div class="card-static p-4" style="background:#D1FAE5;border-color:#A7F3D0">
+                    <div class="flex items-center gap-3">
+                        <span class="material-icons-round text-suc-600" style="font-size:24px">check_circle</span>
+                        <div class="text-sm font-medium text-green-800">各项指标正常，趋势平稳，请继续保持健康习惯。</div>
+                    </div>
+                </div>
+            `;
+        }
+    }
+
+    window.addEventListener('resize', () => chart.resize());
+}
+
+// ---------- 家庭圈页 ----------
+function renderFamily() {
+    const memberCards = members.map(m => {
+        const bp = getLatestMetric(m.id, 'bloodPressure');
+        const bs = getLatestMetric(m.id, 'bloodSugar');
+        const bpStatus = checkMetricStatus(m.id, 'bloodPressure');
+        const bsStatus = checkMetricStatus(m.id, 'bloodSugar');
+        const tagCls = s => s === 'normal' ? 'tag-success' : s === 'warning' ? 'tag-warning' : 'tag-danger';
+        return `
+            <div class="card p-4">
+                <div class="flex items-center gap-3 mb-3">
+                    <div class="avatar avatar-lg" style="background:${m.color}">${getInitial(m.name)}</div>
+                    <div class="flex-1 min-w-0">
+                        <div class="font-bold text-pri-900">${m.name}</div>
+                        <span class="tag ${m.role === '管理员' ? 'tag-info' : 'tag-success'} text-xs">${m.role}</span>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="bg-pri-50 rounded-lg p-3">
+                        <div class="text-xs text-pri-600 mb-1">血压</div>
+                        <div class="font-bold text-sm text-pri-900">${bp ? bp.value : '--'}</div>
+                        <span class="tag ${tagCls(bpStatus)} text-xs mt-1">${bpStatus === 'normal' ? '正常' : '偏高'}</span>
+                    </div>
+                    <div class="bg-pri-50 rounded-lg p-3">
+                        <div class="text-xs text-pri-600 mb-1">血糖</div>
+                        <div class="font-bold text-sm text-pri-900">${bs ? bs.value : '--'}</div>
+                        <span class="tag ${tagCls(bsStatus)} text-xs mt-1">${bsStatus === 'normal' ? '正常' : '偏高'}</span>
+                    </div>
+                </div>
+                <button class="w-full mt-3 text-sm text-pri-600 hover:text-pri-700 font-medium py-2 rounded-lg hover:bg-pri-50 transition text-center" onclick="state.trendMember='${m.id}';navigate('health-trend')">
+                    查看详细趋势
+                </button>
+            </div>
+        `;
+    }).join('');
+
+    $('#main-content').innerHTML = `
+        <div class="page-enter">
+            <!-- 家庭圈头部 -->
+            <div class="card-static p-5 mb-4 relative overflow-hidden">
+                <div class="absolute top-0 right-0 w-32 h-32 rounded-full bg-gradient-to-bl from-pri-200 to-transparent opacity-50 -translate-y-1/2 translate-x-1/4"></div>
+                <div class="relative">
+                    <h1 class="text-xl font-bold text-pri-900 mb-1">${family.name}</h1>
+                    <p class="text-sm text-pri-600 mb-3">创建于 ${family.createdAt} · ${members.length} 位成员</p>
+                    <div class="flex items-center gap-3 flex-wrap">
+                        <div class="flex items-center gap-2 bg-pri-50 rounded-lg px-4 py-2">
+                            <span class="material-icons-round text-pri-600" style="font-size:18px">vpn_key</span>
+                            <span class="font-bold text-pri-800 tracking-widest text-lg">${family.inviteCode}</span>
+                        </div>
+                        <button class="btn-outline text-sm py-2 px-4" onclick="copyInviteCode()">
+                            <span class="material-icons-round" style="font-size:16px">content_copy</span>复制邀请码
+                        </button>
+                        ${currentUser.role === 'admin' ? `
+                        <button class="btn-outline text-sm py-2 px-4" onclick="showMemberManage()">
+                            <span class="material-icons-round" style="font-size:16px">manage_accounts</span>成员管理
+                        </button>` : ''}
+                    </div>
+                </div>
+            </div>
+
+            <!-- 成员列表 -->
+            <h2 class="font-bold text-pri-900 mb-3 flex items-center gap-2">
+                <span class="material-icons-round" style="font-size:20px;color:var(--pri)">people</span>家庭成员
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
+                ${memberCards}
+            </div>
+
+            <!-- 操作入口 -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <button class="card p-4 text-left group cursor-pointer" onclick="showToast('邀请码已复制，分享给家人即可加入','info')">
+                    <span class="material-icons-round text-pri-500 group-hover:text-pri-600 transition mb-2" style="font-size:28px">person_add</span>
+                    <div class="font-bold text-pri-900 text-sm">邀请新成员</div>
+                    <div class="text-xs text-pri-600 mt-1">分享邀请码给家人</div>
+                </button>
+                <button class="card p-4 text-left group cursor-pointer" onclick="showToast('家庭健康报告生成中...','info')">
+                    <span class="material-icons-round text-pri-500 group-hover:text-pri-600 transition mb-2" style="font-size:28px">summarize</span>
+                    <div class="font-bold text-pri-900 text-sm">查看家庭报告</div>
+                    <div class="text-xs text-pri-600 mt-1">生成周报或月报</div>
+                </button>
+                <button class="card p-4 text-left group cursor-pointer" onclick="showToast('数据导出功能开发中','info')">
+                    <span class="material-icons-round text-pri-500 group-hover:text-pri-600 transition mb-2" style="font-size:28px">download</span>
+                    <div class="font-bold text-pri-900 text-sm">导出健康数据</div>
+                    <div class="text-xs text-pri-600 mt-1">导出为Excel文件</div>
+                </button>
+            </div>
+        </div>
+    `;
+}
+
+function copyInviteCode() {
+    navigator.clipboard?.writeText(family.inviteCode).then(() => {
+        showToast('邀请码已复制到剪贴板', 'success');
+    }).catch(() => {
+        showToast('邀请码：' + family.inviteCode, 'info');
+    });
+}
+
+function showMemberManage() {
+    const rows = members.map(m => `
+        <div class="flex items-center justify-between py-3 border-b border-pri-50 last:border-0">
+            <div class="flex items-center gap-3">
+                <div class="avatar avatar-sm" style="background:${m.color}">${getInitial(m.name)}</div>
+                <div>
+                    <div class="font-medium text-pri-900 text-sm">${m.name}</div>
+                    <div class="text-xs text-pri-600">${m.role}</div>
+                </div>
+            </div>
+            ${m.id !== currentUser.id && currentUser.role === 'admin' ? `
+                <div class="flex gap-2">
+                    <button class="text-xs px-3 py-1.5 rounded-lg border border-pri-200 text-pri-600 hover:bg-pri-50 transition" onclick="toggleRole(${m.id})">
+                        ${m.role === '管理员' ? '取消管理' : '设为管理'}
+                    </button>
+                    <button class="text-xs px-3 py-1.5 rounded-lg border border-red-200 text-dng-600 hover:bg-red-50 transition" onclick="removeMember(${m.id})">
+                        移除
+                    </button>
+                </div>
+            ` : '<span class="text-xs text-pri-400">创建者</span>'}
+        </div>
+    `).join('');
+
+    showModal(`
+        <h3 class="text-lg font-bold text-pri-900 mb-4">成员管理</h3>
+        <div>${rows}</div>
+        <button class="btn-outline w-full mt-4" onclick="closeModal()">关闭</button>
+    `);
+}
+
+function toggleRole(id) {
+    const m = members.find(x => x.id === id);
+    if (m) { m.role = m.role === '管理员' ? '成员' : '管理员'; showToast(`${m.name}已${m.role === '管理员' ? '设为' : '取消'}管理员`, 'success'); showMemberManage(); }
+}
+function removeMember(id) {
+    const m = members.find(x => x.id === id);
+    if (m) {
+        showModal(`
+            <div class="text-center">
+                <span class="material-icons-round text-dng-500" style="font-size:48px">person_remove</span>
+                <h3 class="text-lg font-bold text-pri-900 mt-3 mb-2">确认移除成员</h3>
+                <p class="text-sm text-pri-600 mb-6">确定要将「${m.name}」移出家庭圈吗？此操作不可撤销。</p>
+                <div class="flex gap-3">
+                    <button class="btn-outline flex-1" onclick="closeModal()">取消</button>
+                    <button class="btn-danger flex-1" onclick="confirmRemove(${id})">确认移除</button>
+                </div>
+            </div>
+        `);
+    }
+}
+function confirmRemove(id) {
+    const idx = members.findIndex(x => x.id === id);
+    if (idx > -1) { const name = members[idx].name; members.splice(idx, 1); showToast(`${name}已移出家庭圈`, 'success'); closeModal(); renderFamily(); }
+}
+
+// ---------- 任务页 ----------
+function renderTasks() {
+    const filters = [['all','全部'],['active','进行中'],['completed','已完成']];
+    const filterTabs = filters.map(([v, l]) => `
+        <button class="tab-item ${state.taskFilter === v ? 'active' : ''}" onclick="state.taskFilter='${v}';renderTasks()">${l}</button>
+    `).join('');
+
+    const filtered = state.taskFilter === 'all' ? tasks : tasks.filter(t => t.status === state.taskFilter);
+
+    const taskCards = filtered.map(t => {
+        const statusTag = t.status === 'active' ? 'tag-info' : 'tag-success';
+        const statusLabel = t.status === 'active' ? '进行中' : '已完成';
+        const typeIcons = { measurement: 'monitor_heart', exercise: 'directions_walk', medication: 'medication' };
+        const typeLabels = { measurement: '测量', exercise: '运动', medication: '用药' };
+
+        return `
+            <div class="card-static p-5 mb-3">
+                <div class="flex items-start justify-between mb-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-pri-50 flex items-center justify-center">
+                            <span class="material-icons-round text-pri-600" style="font-size:22px">${typeIcons[t.type] || 'task_alt'}</span>
+                        </div>
+                        <div>
+                            <div class="font-bold text-pri-900">${t.name}</div>
+                            <div class="flex items-center gap-2 mt-1">
+                                <span class="tag ${statusTag} text-xs">${statusLabel}</span>
+                                <span class="tag text-xs" style="background:#F0F9FF;color:#0369A1">${typeLabels[t.type]}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-sm text-pri-600 mb-1">目标：${t.target}</div>
+                <div class="text-xs text-pri-500 mb-3">${t.startDate} ~ ${t.endDate}</div>
+
+                <!-- 参与成员进度 -->
+                <div class="space-y-3 mb-4">
+                    ${t.participants.map(p => {
+                        const pct = Math.round(p.completed / p.required * 100);
+                        const done = pct >= 100;
+                        return `
+                            <div class="flex items-center gap-3">
+                                <div class="avatar avatar-sm" style="background:${p.color}">${getInitial(p.name)}</div>
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <span class="text-sm text-pri-800 truncate">${p.name}</span>
+                                        <span class="text-xs font-semibold ${done ? 'text-suc-600' : 'text-pri-600'}">${p.completed}/${p.required}${done ? ' 已达标' : ''}</span>
+                                    </div>
+                                    <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;${done ? 'background:linear-gradient(90deg,#059669,#10B981)' : ''}"></div></div>
+                                </div>
+                                ${t.status === 'active' && !done ? `
+                                    <button class="text-xs px-3 py-1.5 rounded-lg bg-pri-600 text-white hover:bg-pri-700 transition font-medium" onclick="handleCheckIn('${p.name}',${t.id})">打卡</button>
+                                ` : ''}
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+
+                <!-- 管理员操作 -->
+                ${currentUser.role === 'admin' && t.status === 'active' ? `
+                    <div class="flex justify-end">
+                        <button class="text-sm text-acc-600 hover:text-acc-700 font-medium flex items-center gap-1" onclick="sendReminder('${t.name}')">
+                            <span class="material-icons-round" style="font-size:16px">notifications_active</span>提醒未完成成员
+                        </button>
+                    </div>
+                ` : ''}
+            </div>
+        `;
+    }).join('');
+
+    // 积分排行榜
+    const rankHtml = points.map((p, i) => `
+        <div class="rank-item">
+            <div class="rank-num ${i < 3 ? 'rank-' + (i + 1) : 'rank-other'}">${i + 1}</div>
+            <div class="avatar avatar-sm" style="background:${p.color}">${getInitial(p.name)}</div>
+            <div class="flex-1">
+                <div class="font-medium text-sm text-pri-900">${p.name}</div>
+                <div class="text-xs text-pri-500">连续打卡 ${p.streak} 天</div>
+            </div>
+            <div class="text-right">
+                <div class="font-bold text-acc-600">${p.score}</div>
+                <div class="text-xs text-pri-500">积分</div>
+            </div>
+        </div>
+    `).join('');
+
+    $('#main-content').innerHTML = `
+        <div class="page-enter">
+            <div class="flex items-center justify-between mb-4">
+                <h1 class="text-xl font-bold text-pri-900">家庭任务</h1>
+                ${currentUser.role === 'admin' ? `
+                    <button class="btn-primary text-sm py-2 px-4" onclick="showCreateTask()">
+                        <span class="material-icons-round" style="font-size:18px">add</span>创建任务
+                    </button>
+                ` : ''}
+            </div>
+            <div class="tab-bar mb-4">${filterTabs}</div>
+            ${taskCards || '<div class="text-center py-12 text-pri-500">暂无任务</div>'}
+
+            <!-- 积分排行榜 -->
+            <div class="card-static p-5 mt-6">
+                <h2 class="font-bold text-pri-900 mb-4 flex items-center gap-2">
+                    <span class="material-icons-round" style="font-size:20px;color:var(--acc)">emoji_events</span>本周积分排行
+                </h2>
+                ${rankHtml}
+            </div>
+        </div>
+    `;
+}
+
+function handleCheckIn(name, taskId) {
+    showToast(`${name}打卡成功，积分+10`, 'success');
+}
+
+function sendReminder(taskName) {
+    showModal(`
+        <div class="text-center">
+            <span class="material-icons-round text-acc-500" style="font-size:48px">notifications_active</span>
+            <h3 class="text-lg font-bold text-pri-900 mt-3 mb-2">发送提醒</h3>
+            <p class="text-sm text-pri-600 mb-4">向「${taskName}」中未完成打卡的成员发送提醒通知？</p>
+            <textarea class="input-field mb-4" rows="2" placeholder="附加提醒内容（选填）" id="reminder-content"></textarea>
+            <div class="flex gap-3">
+                <button class="btn-outline flex-1" onclick="closeModal()">取消</button>
+                <button class="btn-primary flex-1" onclick="closeModal();showToast('提醒已发送给未完成成员','success')">发送提醒</button>
+            </div>
+        </div>
+    `);
+}
+
+function showCreateTask() {
+    const memberChecks = members.map(m => `
+        <label class="flex items-center gap-3 p-3 rounded-lg hover:bg-pri-50 cursor-pointer transition">
+            <input type="checkbox" value="${m.id}" checked class="w-5 h-5 accent-pri-600 rounded">
+            <div class="avatar avatar-sm" style="background:${m.color}">${getInitial(m.name)}</div>
+            <span class="text-sm font-medium text-pri-800">${m.name}</span>
+        </label>
+    `).join('');
+
+    showModal(`
+        <h3 class="text-lg font-bold text-pri-900 mb-4">创建健康任务</h3>
+        <form onsubmit="handleCreateTask(event)">
+            <div class="mb-3">
+                <label class="block text-sm text-pri-600 mb-1">任务名称</label>
+                <input class="input-field" type="text" placeholder="如：每日测量血压" required id="task-name">
+            </div>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                    <label class="block text-sm text-pri-600 mb-1">任务类型</label>
+                    <select class="select-field w-full" id="task-type">
+                        <option value="measurement">测量</option>
+                        <option value="exercise">运动</option>
+                        <option value="medication">用药</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm text-pri-600 mb-1">目标</label>
+                    <input class="input-field" type="text" placeholder="如：每天一次" required id="task-target">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                    <label class="block text-sm text-pri-600 mb-1">开始日期</label>
+                    <input class="input-field" type="date" required id="task-start">
+                </div>
+                <div>
+                    <label class="block text-sm text-pri-600 mb-1">结束日期</label>
+                    <input class="input-field" type="date" required id="task-end">
+                </div>
+            </div>
+            <div class="mb-4">
+                <label class="block text-sm text-pri-600 mb-2">参与成员</label>
+                <div class="space-y-1 bg-pri-50 rounded-xl p-2">${memberChecks}</div>
+            </div>
+            <div class="flex gap-3">
+                <button type="button" class="btn-outline flex-1" onclick="closeModal()">取消</button>
+                <button type="submit" class="btn-primary flex-1">创建任务</button>
+            </div>
+        </form>
+    `);
+}
+
+function handleCreateTask(e) {
+    e.preventDefault();
+    const name = $('#task-name').value.trim();
+    if (!name) { showToast('请填写任务名称', 'warning'); return; }
+    closeModal();
+    showToast('任务创建成功', 'success');
+    renderTasks();
+}
+
+// ---------- 个人中心 ----------
+function renderProfile() {
+    const sizeOptions = [
+        ['small', '小'], ['medium', '中'], ['large', '大']
+    ].map(([v, l]) => `
+        <button class="flex-1 py-3 rounded-xl text-sm font-semibold transition ${state.fontSize === v ? 'bg-pri-600 text-white shadow-md' : 'bg-pri-50 text-pri-600 hover:bg-pri-100'}" onclick="setFontSize('${v}')">${l}</button>
+    `).join('');
+
+    $('#main-content').innerHTML = `
+        <div class="page-enter max-w-lg mx-auto">
+            <!-- 用户信息卡 -->
+            <div class="card-static p-6 mb-4 text-center relative overflow-hidden">
+                <div class="absolute top-0 left-0 right-0 h-20 bg-gradient-to-r from-pri-600 to-cyan-500"></div>
+                <div class="relative pt-6">
+                    <div class="avatar avatar-xl mx-auto border-4 border-white shadow-lg" style="background:${currentUser.avatarColor}">${getInitial(currentUser.name)}</div>
+                    <h2 class="text-xl font-bold text-pri-900 mt-3">${currentUser.name}</h2>
+                    <p class="text-sm text-pri-600">${currentUser.phone}</p>
+                    <span class="tag tag-info mt-2">${currentUser.role === 'admin' ? '家庭管理员' : '家庭成员'}</span>
+                </div>
+            </div>
+
+            <!-- 菜单列表 -->
+            <div class="card-static overflow-hidden mb-4">
+                <button class="w-full flex items-center gap-4 p-4 hover:bg-pri-50 transition text-left border-b border-pri-50" onclick="showEditProfile()">
+                    <span class="material-icons-round text-pri-500" style="font-size:22px">edit</span>
+                    <span class="flex-1 font-medium text-pri-900">个人信息</span>
+                    <span class="material-icons-round text-pri-300" style="font-size:20px">chevron_right</span>
+                </button>
+                <button class="w-full flex items-center gap-4 p-4 hover:bg-pri-50 transition text-left border-b border-pri-50" onclick="showReminders()">
+                    <span class="material-icons-round text-pri-500" style="font-size:22px">mail</span>
+                    <span class="flex-1 font-medium text-pri-900">我的提醒</span>
+                    <span class="badge-dot" style="position:static"></span>
+                    <span class="text-xs text-dng-500 font-semibold">${reminders.filter(r => !r.read).length}</span>
+                    <span class="material-icons-round text-pri-300" style="font-size:20px">chevron_right</span>
+                </button>
+                <div class="flex items-center gap-4 p-4 border-b border-pri-50">
+                    <span class="material-icons-round text-pri-500" style="font-size:22px">text_fields</span>
+                    <span class="flex-1 font-medium text-pri-900">字体大小</span>
+                    <div class="flex gap-2 w-40">${sizeOptions}</div>
+                </div>
+                <button class="w-full flex items-center gap-4 p-4 hover:bg-pri-50 transition text-left border-b border-pri-50" onclick="showPrivacyPolicy()">
+                    <span class="material-icons-round text-pri-500" style="font-size:22px">shield</span>
+                    <span class="flex-1 font-medium text-pri-900">隐私政策</span>
+                    <span class="material-icons-round text-pri-300" style="font-size:20px">chevron_right</span>
+                </button>
+                <button class="w-full flex items-center gap-4 p-4 hover:bg-pri-50 transition text-left" onclick="showDisclaimer()">
+                    <span class="material-icons-round text-pri-500" style="font-size:22px">info</span>
+                    <span class="flex-1 font-medium text-pri-900">免责声明</span>
+                    <span class="material-icons-round text-pri-300" style="font-size:20px">chevron_right</span>
+                </button>
+            </div>
+
+            <!-- 退出登录 -->
+            <button class="btn-danger w-full text-base" onclick="handleLogout()">
+                退出登录
+            </button>
+
+            <!-- 版本信息 -->
+            <p class="text-center text-xs text-pri-400 mt-6">康预 v1.0.0 · 软件工程课程大作业</p>
+        </div>
+    `;
+}
+
+function setFontSize(size) {
+    state.fontSize = size;
+    document.body.className = `font-${size}`;
+    renderProfile();
+    showToast('字体大小已调整', 'info');
+}
+
+function showEditProfile() {
+    showModal(`
+        <h3 class="text-lg font-bold text-pri-900 mb-4">编辑个人信息</h3>
+        <form onsubmit="saveProfile(event)">
+            <div class="mb-3">
+                <label class="block text-sm text-pri-600 mb-1">昵称</label>
+                <input class="input-field" type="text" value="${currentUser.name}" id="edit-name">
+            </div>
+            <div class="mb-3">
+                <label class="block text-sm text-pri-600 mb-1">手机号</label>
+                <input class="input-field" type="text" value="${currentUser.phone}" disabled>
+            </div>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                    <label class="block text-sm text-pri-600 mb-1">性别</label>
+                    <select class="select-field w-full"><option>男</option><option>女</option></select>
+                </div>
+                <div>
+                    <label class="block text-sm text-pri-600 mb-1">出生年份</label>
+                    <input class="input-field" type="number" placeholder="如：1990" value="1998">
+                </div>
+            </div>
+            <div class="flex gap-3">
+                <button type="button" class="btn-outline flex-1" onclick="closeModal()">取消</button>
+                <button type="submit" class="btn-primary flex-1">保存</button>
+            </div>
+        </form>
+    `);
+}
+
+function saveProfile(e) {
+    e.preventDefault();
+    const name = $('#edit-name').value.trim();
+    if (name) currentUser.name = name;
+    closeModal();
+    showToast('个人信息已更新', 'success');
+    renderProfile();
+    // 更新导航栏
+    const navName = document.getElementById('nav-username');
+    const navAvatar = document.getElementById('nav-avatar');
+    if (navName) navName.textContent = currentUser.name;
+    if (navAvatar) navAvatar.textContent = getInitial(currentUser.name);
+}
+
+function showReminders() {
+    const items = reminders.map(r => `
+        <div class="flex items-start gap-3 py-3 border-b border-pri-50 last:border-0 ${r.read ? 'opacity-60' : ''}">
+            <div class="w-8 h-8 rounded-full ${r.read ? 'bg-gray-100' : 'bg-pri-100'} flex items-center justify-center flex-shrink-0 mt-0.5">
+                <span class="material-icons-round ${r.read ? 'text-gray-400' : 'text-pri-600'}" style="font-size:16px">${r.from === '系统' ? 'info' : 'chat_bubble'}</span>
+            </div>
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 mb-0.5">
+                    <span class="text-sm font-semibold text-pri-900">${r.from}</span>
+                    ${!r.read ? '<span class="w-2 h-2 rounded-full bg-dng-500"></span>' : ''}
+                    <span class="text-xs text-pri-400 ml-auto">${r.time}</span>
+                </div>
+                <div class="text-sm text-pri-700">${r.content}</div>
+            </div>
+        </div>
+    `).join('');
+
+    showModal(`
+        <h3 class="text-lg font-bold text-pri-900 mb-4">我的提醒</h3>
+        <div class="max-h-80 overflow-y-auto">${items}</div>
+        <button class="btn-outline w-full mt-4" onclick="closeModal()">关闭</button>
+    `);
+}
+
+function showPrivacyPolicy() {
+    showModal(`
+        <h3 class="text-lg font-bold text-pri-900 mb-4">隐私政策</h3>
+        <div class="text-sm text-pri-700 space-y-3 max-h-80 overflow-y-auto leading-relaxed">
+            <p><strong>数据收集范围：</strong>本系统仅收集您主动填写的健康数据（如血压、血糖、体重等）、昵称、手机号等个人信息。</p>
+            <p><strong>数据使用目的：</strong>您的健康数据仅用于家庭圈内的健康趋势展示和预测分析，不会用于任何商业用途。</p>
+            <p><strong>数据共享范围：</strong>健康数据仅在您加入的家庭圈成员之间共享，不会向任何第三方披露。</p>
+            <p><strong>数据存储安全：</strong>所有数据经过加密存储，采用JWT令牌认证机制保障访问安全。</p>
+            <p><strong>用户权利：</strong>您有权随时查看、修改或删除个人数据，退出家庭圈后将不再共享数据。</p>
+        </div>
+        <button class="btn-outline w-full mt-4" onclick="closeModal()">我知道了</button>
+    `);
+}
+
+function showDisclaimer() {
+    showModal(`
+        <div class="text-center">
+            <span class="material-icons-round text-acc-500" style="font-size:48px">warning_amber</span>
+            <h3 class="text-lg font-bold text-pri-900 mt-3 mb-4">免责声明</h3>
+            <div class="text-sm text-pri-700 space-y-3 text-left leading-relaxed">
+                <p>1. 本系统提供的健康趋势预测基于简单的线性回归算法，预测结果仅反映数据变化趋势，不构成任何医疗诊断或治疗建议。</p>
+                <p>2. 系统显示的正常范围参考值来源于公开的医学参考标准，具体正常值因个体差异可能不同，请以医生建议为准。</p>
+                <p>3. 如发现健康数据异常，请及时前往正规医疗机构进行检查，切勿仅依赖本系统做出健康决策。</p>
+                <p>4. 因使用本系统产生的任何健康相关决策后果，由用户自行承担，系统开发方不承担任何责任。</p>
+            </div>
+        </div>
+        <button class="btn-outline w-full mt-4" onclick="closeModal()">我已了解</button>
+    `);
+}
+
+function handleLogout() {
+    showModal(`
+        <div class="text-center">
+            <span class="material-icons-round text-pri-500" style="font-size:48px">logout</span>
+            <h3 class="text-lg font-bold text-pri-900 mt-3 mb-2">确认退出</h3>
+            <p class="text-sm text-pri-600 mb-6">退出后需要重新登录才能使用系统。</p>
+            <div class="flex gap-3">
+                <button class="btn-outline flex-1" onclick="closeModal()">取消</button>
+                <button class="btn-primary flex-1" onclick="doLogout()">确认退出</button>
+            </div>
+        </div>
+    `);
+}
+
+function doLogout() {
+    closeModal();
+    state.loggedIn = false;
+    state.currentPage = 'dashboard';
+    $('#app').style.display = 'none';
+    $('#auth-page').style.display = 'flex';
+    renderAuth();
+    showToast('已退出登录', 'info');
+}
+
+// ==================== 导航与路由 ====================
+function navigate(page) {
+    state.currentPage = page;
+    // 更新桌面导航高亮
+    $$('#desktop-nav-links .nav-link').forEach(link => {
+        link.classList.toggle('active', link.dataset.page === page || (page === 'health-trend' && link.dataset.page === 'health-input'));
+    });
+    // 更新移动端导航高亮
+    $$('#mobile-nav-bar .nav-item').forEach(item => {
+        item.classList.toggle('active', item.dataset.page === page);
+    });
+    // 渲染页面
+    const renderers = {
+        'dashboard': renderDashboard,
+        'health-input': renderHealthInput,
+        'health-trend': renderHealthTrend,
+        'family': renderFamily,
+        'tasks': renderTasks,
+        'profile': renderProfile
+    };
+    const fn = renderers[page];
+    if (fn) fn();
+    // 滚动到顶部
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function navigateToTrend(metric) {
+    state.trendMetric = metric;
+    navigate('health-trend');
+}
+
+// 绑定导航点击事件
+document.addEventListener('click', (e) => {
+    const navLink = e.target.closest('[data-page]');
+    if (navLink) {
+        e.preventDefault();
+        navigate(navLink.dataset.page);
+    }
+});
+
+// 桌面导航栏滚动阴影
+window.addEventListener('scroll', () => {
+    const nav = $('#desktop-nav-bar');
+    if (nav) nav.classList.toggle('scrolled', window.scrollY > 10);
+});
+
+// 通知按钮
+document.addEventListener('click', (e) => {
+    if (e.target.closest('#nav-notification-btn')) {
+        showReminders();
+    }
+    if (e.target.closest('#nav-avatar-btn')) {
+        navigate('profile');
+    }
+});
+
+// ==================== 初始化 ====================
+document.body.classList.add('font-medium');
+renderAuth();
+</script>
+</body>
+</html>
